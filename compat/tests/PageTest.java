@@ -41,6 +41,21 @@ public class PageTest {
         check(WeComPage.read(old).direction==2 && WeComPage.read(old).button!=null);
         old.add(node("bov","10 分钟后打卡",1500,60,false));
         check(WeComPage.read(old).button==null);
+        AccessibilityNodeInfo results=screen().add(node("o7i","打卡",110,60,true))
+            .add(node("","上班·正常",680,50,false));
+        WeComPage first=WeComPage.read(results);
+        check(first.confirmedSince(0,1));
+        check(!first.confirmedSince(first.resultBits(),1));
+        check(!first.confirmedSince(0,2));
+        check(!first.confirmedSince(0,0));
+        results.add(node("","下班打卡成功",1050,55,false));
+        check(WeComPage.read(results).confirmedSince(first.resultBits(),2));
+        results.add(node("","请确认",1000,60,true));
+        check(!WeComPage.read(results).confirmedSince(first.resultBits(),2));
+        check(!WeComPage.read(screen().add(node("","打卡成功",700,60,false))).confirmedSince(0,1));
+        check(!WeComPage.read(old).confirmedSince(0,2));
+        check(!WeComPage.read(screen().add(node("o7i","打卡",110,60,true))
+            .add(node("","打卡失败",700,60,false))).confirmedSince(0,1));
         System.out.println(RulesTest.count+" page tests passed");
     }
 }

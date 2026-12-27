@@ -11,35 +11,47 @@ public final class CheckService extends AccessibilityService {
     final Handler handler=new Handler(Looper.getMainLooper());
     private long deadline;
     private int direction,steps,scrolls;
-    private boolean wasHere;
+    private boolean wasHere, submitted;
+    private int priorResults;
+    String sleepIfEnabled(){
+        if(Build.VERSION.SDK_INT<28 || !Schedule.prefs(this).getBoolean("sleepAfter",false))return "";
+        try{
+            if(performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN))return "，已请求息屏";
+        }catch(RuntimeException ignored){}
+        return "，系统未允许息屏";
+    }
     private String hint;
     private final Runnable poll=this::check;
     @Override protected void onServiceConnected(){live=this;}
     @Override public void onDestroy(){
         if(deadline!=0)finish("服务已断开，本次任务结束");
-        if(live==this)live=null;
+        if(live==this){WakeActivity.cancel();live=null;}
         super.onDestroy();
     }
     @Override public void onInterrupt(){stop();}
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         // A single timer samples the active window only during an explicit task.
     }
+    boolean busy(){return deadline!=0;}
     boolean checking(){return deadline!=0 && direction==0;}
     static void liveStop(){if(live!=null)live.stop();}
     void stop(){handler.removeCallbacks(poll);deadline=0;}
     private void finish(String msg){stop(); Schedule.status(this,msg);}
     private boolean locked(){
-        return getSystemService(KeyguardManager.class).isKeyguardLocked() ||
+        KeyguardManager k=getSystemService(KeyguardManager.class);
+        return k.isDeviceLocked() || k.isKeyguardLocked() ||
             !getSystemService(PowerManager.class).isInteractive();
     }
     static void begin(Context c,int requested) {
         CheckService s=live;
         if(s==null){Schedule.status(c,"无障碍服务未连接，未执行"); return;}
-        if(s.deadline!=0){Schedule.status(c,"已有任务，本次跳过"); return;}
+        if(s.deadline!=0 || WakeActivity.busy()){Schedule.status(c,"已有任务，本次跳过"); return;}
         if(s.locked()){Schedule.status(c,"设备锁屏或息屏，已跳过");return;}
         s.direction=requested;
         s.steps=s.scrolls=0;
+        if(requested!=0 && !Schedule.todayAllowed(c)){Schedule.status(c,"当天无计划，已跳过");return;}
         s.wasHere=false;
+        s.submitted=false;
         s.hint="未找到企业微信窗口";
         s.deadline=SystemClock.elapsedRealtime()+(requested==0 ? 90000 : 30000);
         if(requested==0) {
@@ -61,7 +73,7 @@ public final class CheckService extends AccessibilityService {
         }
         try { scan(); }
         catch(RuntimeException ex){finish("界面已变化，已停止。请手动核对。");}
-        if(deadline!=0)handler.postDelayed(poll,direction==0?850:1100);
+        if(deadline!=0)handler.postDelayed(poll,submitted?350:(direction==0?850:1100));
     }
     private void scan() {
         AccessibilityNodeInfo root=getRootInActiveWindow();
@@ -80,6 +92,16 @@ public final class CheckService extends AccessibilityService {
             return;
         }
         if(!Schedule.prefs(this).getBoolean("armed",false)){finish("任务已关闭");return;}
+        if(!Schedule.todayAllowed(this)){finish("当天无计划，已跳过");return;}
+        if(submitted){
+            if(p.needsAttention){finish("需要本人核对结果，未息屏");return;}
+            if(p.confirmedSince(priorResults,direction)){
+                String msg=(direction==1?"上班":"下班")+" · 已识别成功提示";
+                stop();
+                Schedule.status(this,msg+sleepIfEnabled());
+            }
+            return;
+        }
         if(p.messages) {
             hint="未找到工作台入口";
             if(steps==0 && WeComPage.click(p.workTab))steps=1;
@@ -90,13 +112,17 @@ public final class CheckService extends AccessibilityService {
                 p.scroller.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
         } else if(p.attendance) {
             if(p.completed || p.waiting){finish("当前无需操作，请查看企微记录");return;}
+            if(p.needsAttention){finish("需要本人确认，已停止");return;}
             if(p.ambiguous){finish("多个可选按钮，已停止");return;}
             if(p.disabled){hint=p.description();return;}
             hint=p.range?"当前按钮与时段不匹配":"未确认打卡范围";
             if(p.button==null || p.direction!=direction) return;
-            stop();
-            Schedule.status(this,WeComPage.click(p.button)?
-                "已点击"+(direction==1?"上班":"下班")+"，请在企微核对结果":"点击未执行，请手动核对");
+            priorResults=p.resultBits();
+            if(!WeComPage.click(p.button)){finish("点击未执行，请手动核对");return;}
+            submitted=true;
+            deadline=SystemClock.elapsedRealtime()+15000;
+            hint="未见新的成功提示，请核对企微记录";
+            Schedule.status(this,"已点击"+(direction==1?"上班":"下班")+"，等待结果");
         } else hint="未识别当前页面，请返回消息或工作台";
     }
 }

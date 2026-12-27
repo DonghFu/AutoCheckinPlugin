@@ -7,7 +7,23 @@ import java.util.ArrayDeque;
 /** A snapshot of a single active WeCom window. No text is persisted. */
 public final class WeComPage {
     public boolean messages, workbench, attendance, range, completed, ambiguous, waiting;
-    public boolean disabled;
+    public boolean disabled, needsAttention;
+    private int successes;
+    private void observeResult(String text) {
+        if (text.contains("失败") || text.contains("请确认") || text.contains("请拍照") ||
+            text.contains("人脸识别") || text.equals("确定") || text.equals("确认打卡")) needsAttention=true;
+        String label=text.replace(" ","").replace("·","");
+        if (label.equals("打卡成功") || label.startsWith("今日打卡已完成")) successes|=4;
+        if (label.equals("上班打卡成功") || label.equals("上班正常") ||
+            label.equals("上班自动打卡正常") || label.equals("上班打卡正常")) successes|=1;
+        if (label.equals("下班打卡成功") || label.equals("下班正常") ||
+            label.equals("下班自动打卡正常") || label.equals("下班打卡正常")) successes|=2;
+    }
+    public int resultBits() { return successes; }
+    public boolean confirmedSince(int previous,int expected) {
+        return (expected==1 || expected==2) && attendance && !needsAttention && !ambiguous &&
+            !messages && !workbench && (successes & ~previous & (4 | expected))!=0;
+    }
     public AccessibilityNodeInfo workTab, entry, button, scroller;
     public int direction;
     private boolean duplicateTab, duplicateEntry;
@@ -93,6 +109,7 @@ public final class WeComPage {
                 entry=target;
             }
         }
+        observeResult(text);
         range |= "你已在打卡范围内".equals(text);
         completed |= text.startsWith("今日打卡已完成");
         waiting |= text.contains("后打卡");
