@@ -7,9 +7,10 @@ import java.util.ArrayDeque;
 /** A snapshot of a single active WeCom window. No text is persisted. */
 public final class WeComPage {
     public boolean messages, workbench, attendance, range, completed, ambiguous, waiting;
-    public boolean disabled, needsAttention;
+    public boolean disabled, needsAttention, failed;
     private int successes;
     private void observeResult(String text) {
+        if (text.contains("打卡失败")) failed=true;
         if (text.contains("失败") || text.contains("请确认") || text.contains("请拍照") ||
             text.contains("人脸识别") || text.equals("确定") || text.equals("确认打卡")) needsAttention=true;
         String label=text.replace(" ","").replace("·","");

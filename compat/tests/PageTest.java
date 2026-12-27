@@ -56,6 +56,10 @@ public class PageTest {
         check(!WeComPage.read(old).confirmedSince(0,2));
         check(!WeComPage.read(screen().add(node("o7i","打卡",110,60,true))
             .add(node("","打卡失败",700,60,false))).confirmedSince(0,1));
+        WeComPage failed=WeComPage.read(screen().add(node("o7i","打卡",110,60,true))
+            .add(node("","打卡失败，请重试",700,60,false)));
+        check(failed.failed && failed.needsAttention && !failed.confirmedSince(0,1));
+        check(!first.failed);
         System.out.println(RulesTest.count+" page tests passed");
     }
 }

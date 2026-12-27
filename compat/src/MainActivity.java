@@ -11,39 +11,13 @@ import android.view.*;
 import android.widget.*;
 import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends PanelActivity {
     private SharedPreferences prefs;
-    private LinearLayout list,card;
+    private TextView mail;
     private TextView skipped;
     private TextView service,summary,details,next;
     private Button arm,check,trial;
     private final Handler handler=new Handler(Looper.getMainLooper());
-    private static final int INK=0xff14322e, MUTED=0xff526960, GREEN=0xff006854;
-    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private GradientDrawable background(int c,int radius){
-        GradientDrawable bg=new GradientDrawable();bg.setColor(c);bg.setCornerRadius(dp(radius));return bg;
-    }
-    private void section(String title) {
-        card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18),dp(14),dp(18),dp(16));
-        card.setBackground(background(Color.WHITE,20));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.topMargin=dp(14);list.addView(card,lp);
-        text(title,19,INK,true);
-    }
-    private TextView text(String s,int size,int color,boolean bold) {
-        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0,dp(4),0,dp(4));t.setLineSpacing(0,1.15f);
-        card.addView(t);return t;
-    }
-    private Button button(String s,boolean primary,View.OnClickListener l) {
-        Button b=new Button(this); b.setAllCaps(false);b.setText(s);b.setTextSize(16);
-        b.setTextColor(primary?Color.WHITE:GREEN);b.setBackground(background(primary?GREEN:0xffe5f5ee,13));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48)); lp.topMargin=dp(9);
-        b.setOnClickListener(l);card.addView(b,lp);return b;
-    }
     private void settings(Intent target){
         try {startActivity(target);} catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_SETTINGS));}
     }
@@ -114,14 +88,8 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs=Schedule.prefs(this);
-        ScrollView scroll=new ScrollView(this);
-        scroll.setOnApplyWindowInsetsListener((v,in)->{
-            v.setPadding(0,in.getSystemWindowInsetTop(),0,in.getSystemWindowInsetBottom());return in;
-        });
-        list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(18),dp(20),dp(18),dp(32));scroll.addView(list);setContentView(scroll);
-        card=list;
-        text("AUTOCHECKIN    /    兼容版 1.1",12,GREEN,true);
+        setUpPanel();
+        text("AUTOCHECKIN    /    兼容版 1.2",12,GREEN,true);
         text("打卡助手",30,INK,true);
         next=text("",15,MUTED,false);
         section("设备状态");
@@ -130,6 +98,9 @@ public class MainActivity extends Activity {
         button("无障碍设置",false,v->settings(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         if(Build.VERSION.SDK_INT>=31) button("闹钟与提醒权限",false,v->
             settings(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName()))));
+        section("邮件通知");
+        mail=text("",14,MUTED,false);
+        button("设置邮箱和测试发信",false,v->startActivity(new Intent(this,MailActivity.class)));
         section("息屏唤醒");
         text("到点尝试唤醒无密码设备。需要验证时跳过。测试只唤醒屏幕，不打开企微。",14,MUTED,false);
         trial=button("15 秒后测试唤醒",false,v->{
@@ -199,13 +170,14 @@ public class MainActivity extends Activity {
         button("撤销指定日期",false,v->undoDate());
         showDates();
         card=list;
-        text("  仅限授权使用 · 本地运行 · 不申请网络权限",12,MUTED,false);
+        text("  仅限授权使用 · 本地识别 · 邮件通知可选",12,MUTED,false);
     }
     TextView days;
     private boolean testPending(){
         return prefs.getLong("trial",0)>System.currentTimeMillis() || WakeActivity.busy();
     }
     private void show(){
+        mail.setText(MailStore.summary(this));
         long left=prefs.getLong("trial",0)-System.currentTimeMillis();
         trial.setText(left>0?"取消测试（"+((left+999)/1000)+" 秒）":"15 秒后测试唤醒");
         boolean active=prefs.getBoolean("armed",false);

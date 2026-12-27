@@ -37,7 +37,8 @@ public final class WakeActivity extends Activity {
             if (pending!=this) return;
             pending=null;
             main.removeCallbacks(timeout);
-            status(cause);
+            if(test)status(cause);
+            else Schedule.failed(context,direction,cause);
         }
         void status(String text){
             String result=(test?"唤醒测试 · ":"定时任务 · ")+text;
@@ -59,14 +60,21 @@ public final class WakeActivity extends Activity {
         }
     }
 
+    static void serviceLost(){
+        if(pending!=null)pending.fail("无障碍服务已断开，未执行");
+    }
     static void cancel(){
-        if(pending!=null)pending.fail("已取消");
+        if(pending!=null){
+            main.removeCallbacks(pending.timeout);
+            pending.status("已取消");
+            pending=null;
+        }
     }
     static boolean busy(){return pending!=null;}
     static void start(Context c,int direction,boolean test){
         CheckService s=CheckService.live;
-        if(s==null){Schedule.status(c,"无障碍服务未连接，未执行");return;}
-        if(pending!=null || s.busy()){Schedule.status(c,"已有任务，本次跳过");return;}
+        if(s==null){Schedule.failed(c,test?0:direction,"无障碍服务未连接，未执行");return;}
+        if(pending!=null || s.busy()){Schedule.failed(c,test?0:direction,"已有任务，本次跳过");return;}
         Attempt a=new Attempt(c,direction,test);
         pending=a;
         WakePolicy.Action action=a.state(false,false);

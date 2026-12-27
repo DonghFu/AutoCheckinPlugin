@@ -21,6 +21,14 @@ public class Schedule extends BroadcastReceiver {
     static void status(Context c,String msg) {
         prefs(c).edit().putString("last",String.format(Locale.CHINA,"%1$tm/%1$td %1$tR  %2$s",Calendar.getInstance(),msg)).apply();
     }
+    static void result(Context c,int direction,Mail.Outcome outcome,String msg){
+        status(c,msg);
+        if(direction!=0 && prefs(c).getBoolean("armed",false) && todayAllowed(c))
+            MailJob.enqueue(c,direction,outcome,msg);
+    }
+    static void failed(Context c,int direction,String msg){
+        result(c,direction,Mail.Outcome.FAILED,msg);
+    }
     static boolean allowed(Context c) {
         return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
@@ -103,7 +111,7 @@ public class Schedule extends BroadcastReceiver {
         if(slot<0 || slot>3 || at<=0 || !p.getBoolean("armed",false) || p.getLong("due"+slot,0)!=at) return;
         long age=System.currentTimeMillis()-at;
         if(age>=0 && age<120000 && todayAllowed(c) && CalendarPlan.key(at).equals(CalendarPlan.key(System.currentTimeMillis()))) WakeActivity.start(c,slot%2+1,false);
-        else status(c,"任务已过期，已跳过");
+        else failed(c,slot%2+1,"任务已过期，已跳过");
         plan(c);
     }
 }
