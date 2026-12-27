@@ -1,13 +1,12 @@
 package cn.martinkay.checkin.handler;
 
 import android.view.accessibility.AccessibilityEvent;
-import android.view.accessibility.AccessibilityNodeInfo;
+import io.github.donghfu.checkin.WeComPage;
 import cn.martinkay.checkin.handler.pageprocessor.weixin.CompleteProcessor;
 import cn.martinkay.checkin.handler.pageprocessor.weixin.MessagePageProcessor;
 import cn.martinkay.checkin.handler.pageprocessor.weixin.SiginInProcessor;
 import cn.martinkay.checkin.handler.pageprocessor.weixin.WorkPageProcessor;
 import cn.martinkay.checkin.service.MyAccessibilityService;
-import cn.martinkay.checkin.util.AccessibilityHelper;
 import cn.martinkay.checkin.utils.AutoSignPermissionUtils;
 
 public class WeixinHandler implements BaseHandler {
@@ -25,23 +24,15 @@ public class WeixinHandler implements BaseHandler {
         if (!AutoSignPermissionUtils.INSTANCE.isMobileAutoSignLaunch()) {
             return;
         }
-        AccessibilityNodeInfo nodeById =
-                AccessibilityHelper.getNodeById(myAccessibilityService, "com.tencent.wework:id/hrb",
-                        0);
-        if (nodeById != null) {
-            AccessibilityHelper.clickButtonByNode(myAccessibilityService, nodeById);
-        } else if (this.messagePageProcessor.canParse(event, myAccessibilityService)) {
-            // 首页
-            this.messagePageProcessor.processPage(event, myAccessibilityService);
-        } else if (this.workPageProcessor.canParse(event, myAccessibilityService)) {
-            // 控制台
-            this.workPageProcessor.processPage(event, myAccessibilityService);
-        } else if (this.completeProcessor.canParse(event, myAccessibilityService)) {
-            // 打卡完成页
-            this.completeProcessor.processPage(event, myAccessibilityService);
-        } else if (this.siginInProcessor.canParse(event, myAccessibilityService)) {
-            // 打卡页
-            this.siginInProcessor.processPage(event, myAccessibilityService);
+        WeComPage page = WeComPage.read(myAccessibilityService.getRootInActiveWindow());
+        if (page.messages) {
+            messagePageProcessor.processPage(event, myAccessibilityService);
+        } else if (page.workbench) {
+            workPageProcessor.processPage(event, myAccessibilityService);
+        } else if (page.attendance && page.button != null && !page.completed) {
+            siginInProcessor.processPage(event, myAccessibilityService);
+        } else if (page.attendance && completeProcessor.canParse(event, myAccessibilityService)) {
+            completeProcessor.processPage(event, myAccessibilityService);
         }
     }
 

@@ -1,3 +1,15 @@
+# AutoCheckinPlugin · Android 兼容修复
+
+此分支基于 [MartinKayJr/AutoCheckinPlugin](https://github.com/MartinKayJr/AutoCheckinPlugin)，修复了企业微信 5.0.16（87754）中文界面的标题、工作台入口及上下班按钮识别。保留上游历史以便审阅修复。
+
+**[下载独立兼容版](https://github.com/DonghFu/AutoCheckinPlugin/releases/latest) · [安装、只读检查、限制及构建说明](compat/README.md)**
+
+发行 APK 使用单独包名和签名，默认关闭定时任务。上游公开代码与其 2.9 发行包有差异，以下原项目介绍不代表本分支 APK 的功能。兼容版不含消息监听、邮件、Root 或 Shizuku 模块。
+
+---
+
+## 上游 README
+
 # 企业微信自动打卡
 
 ## 项目介绍

@@ -3,6 +3,7 @@ package cn.martinkay.checkin.handler.pageprocessor.weixin;
 import static cn.martinkay.checkin.SharePrefHelperKt.ENABLE_START_QUICK_SIGN;
 
 import android.util.Log;
+import io.github.donghfu.checkin.WeComPage;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -91,9 +92,9 @@ public class MessagePageProcessor extends BasePageProcessor {
                         }
                     }
                 }
-                AccessibilityHelper.clickButtonByNode(myAccessibilityService, findNodesByText(myAccessibilityService, "工作台"));
+                WeComPage.click(WeComPage.read(myAccessibilityService.getRootInActiveWindow()).workTab);
             } else {
-                AccessibilityHelper.clickButtonByNode(myAccessibilityService, findNodesByText(myAccessibilityService, "工作台"));
+                WeComPage.click(WeComPage.read(myAccessibilityService.getRootInActiveWindow()).workTab);
             }
         } catch (Exception unused) {
             Log.e("Weixin", "首页处理失败");
@@ -102,12 +103,6 @@ public class MessagePageProcessor extends BasePageProcessor {
 
     @Override
     public boolean canParse(AccessibilityEvent event, MyAccessibilityService myAccessibilityService) {
-        // 顶部的文字
-        AccessibilityNodeInfo topTextView = AccessibilityHelper.getNodeById(myAccessibilityService, "com.tencent.wework:id/lkw", 0);
-        if (topTextView != null) {
-            return topTextView.getText().toString().contains("消息");
-        } else {
-            return false;
-        }
+        return WeComPage.read(myAccessibilityService.getRootInActiveWindow()).messages;
     }
 }

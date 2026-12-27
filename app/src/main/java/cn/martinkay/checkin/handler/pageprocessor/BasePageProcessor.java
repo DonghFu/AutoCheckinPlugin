@@ -56,7 +56,6 @@ public abstract class BasePageProcessor {
         }
         for (AccessibilityNodeInfo accessibilityNodeInfo : linkedList) {
             if (accessibilityNodeInfo.getText() != null) {
-                System.out.println(accessibilityNodeInfo.getText());
                 if (text.equals(accessibilityNodeInfo.getText().toString())) {
                     return accessibilityNodeInfo;
                 }

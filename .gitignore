@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+/compat/build/
+*.jks
+*.p12
